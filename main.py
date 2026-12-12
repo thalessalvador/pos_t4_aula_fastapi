@@ -1,8 +1,18 @@
 #Importar o FastAPI:
-from fastapi import FastAPI,status, HTTPException
+from fastapi import FastAPI, status, HTTPException, Header, Depends
 from pydantic import BaseModel
-app = FastAPI(
+from enum import Enum
 
+API_TOKEN = '123'
+def common_api_token(api_token: str):
+
+    if api_token != API_TOKEN:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
+    return {"api_token": api_token}
+
+
+app = FastAPI(
+    dependencies=[Depends(common_api_token)],
     title="API da aula",
     summary="API desenvolvida na disciplina de Construção de APIs para IA",
     version="0.1",
@@ -18,7 +28,11 @@ app = FastAPI(
 
 )
 
-
+class TipoOperacao(str, Enum):
+    soma = "soma"
+    subtracao = "subtracao"
+    multiplicacao = "multiplicacao"
+    divisao = "divisao"
 
 # Passando o número 1 e 2 no corpo da requisição em formato json
 
@@ -28,6 +42,8 @@ class Numeros(BaseModel):
     
 class Resultado(BaseModel):
     resultado: int
+
+
 
 #Criar o primeiro endpoint:
 @app.get("/teste")
@@ -72,12 +88,13 @@ def soma_formato2(numero1: int, numero2: int):
     status_code=status.HTTP_200_OK
 )
 def soma_formato3(numeros: Numeros):
+    
     total = numeros.numero1 + numeros.numero2
     return {"resultado": total}
 
 
 @app.post(
-    path="/divisao",
+    path="/divisao/v1",
     summary="Divide dois números inteiros",
     description="Recebe dois números inteiros e retorna a divisão",
     tags=["Operações matemáticas"],
@@ -88,3 +105,16 @@ def divisao(numeros: Numeros):
     if numeros.numero2 == 0:
         raise HTTPException(status_code=400, detail="Divisão por zero")
     return {"resultado": numeros.numero1 / numeros.numero2}
+
+@app.post("/operacao_matematica/v1", tags=["Operações matemáticas"],response_model=Resultado,status_code=status.HTTP_200_OK)
+
+def operacao_matematica(numeros: Numeros, operacao: TipoOperacao):
+    if operacao == TipoOperacao.soma:
+        resultado = numeros.numero1 + numeros.numero2
+    elif operacao == TipoOperacao.subtracao:
+        resultado = numeros.numero1 - numeros.numero2
+    elif operacao == TipoOperacao.multiplicacao:
+        resultado = numeros.numero1 * numeros.numero2
+    elif operacao == TipoOperacao.divisao:
+        resultado = numeros.numero1 / numeros.numero2
+    return {"resultado": resultado}
