@@ -1,5 +1,5 @@
 #Importar o FastAPI:
-from fastapi import FastAPI,status
+from fastapi import FastAPI,status, HTTPException
 from pydantic import BaseModel
 app = FastAPI(
 
@@ -74,3 +74,17 @@ def soma_formato2(numero1: int, numero2: int):
 def soma_formato3(numeros: Numeros):
     total = numeros.numero1 + numeros.numero2
     return {"resultado": total}
+
+
+@app.post(
+    path="/divisao",
+    summary="Divide dois números inteiros",
+    description="Recebe dois números inteiros e retorna a divisão",
+    tags=["Operações matemáticas"],
+    response_model=Resultado,
+    status_code=status.HTTP_200_OK
+)
+def divisao(numeros: Numeros):
+    if numeros.numero2 == 0:
+        raise HTTPException(status_code=400, detail="Divisão por zero")
+    return {"resultado": numeros.numero1 / numeros.numero2}
