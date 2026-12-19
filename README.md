@@ -1,53 +1,97 @@
-# API da aula de FastAPI
+# pos_t4_aula_fastapi
 
-Aplicação de exemplo da disciplina de Construção de APIs para IA. Ela expõe uma rota de teste e rotas para operações matemáticas. Os comandos abaixo usam PowerShell no Windows.
+API de exemplo em FastAPI desenvolvida na disciplina de Construção de APIs para IA. Possui rotas de operações matemáticas e uma rota que gera histórias com IA usando a [Groq](https://groq.com/).
 
-## Preparar o ambiente
+## Pré requisitos
 
-Com o Git instalado, clone o projeto e entre na pasta que contém `main.py` e `pyproject.toml`. Se você já tem uma cópia, abra o PowerShell nessa pasta.
+* Python 3.13 ou superior
+* [uv](https://docs.astral.sh/uv/getting-started/installation/) (gerenciador de pacotes e ambientes Python)
+* Uma chave de API da Groq, criada gratuitamente em https://console.groq.com/keys
 
-```powershell
-git clone https://github.com/thalessalvador/pos_t4_aula_fastapi.git
-cd pos_t4_aula_fastapi
+Para instalar o uv:
+
+```bash
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# Linux e macOS
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-O projeto usa Python 3.13 e o gerenciador de pacotes `uv`. Se o comando `uv --version` não for reconhecido, instale o uv e reabra o PowerShell.
+## 1. Instalar as bibliotecas
 
-```powershell
-winget install --id astral-sh.uv -e
+Na raiz do projeto, execute:
+
+```bash
+uv sync
 ```
 
-Na pasta do projeto, execute os comandos abaixo. O primeiro disponibiliza o Python 3.13. O segundo cria a pasta `.venv` e instala as versões das bibliotecas registradas em `uv.lock`, incluindo FastAPI e Uvicorn.
+Esse comando cria o ambiente virtual `.venv` e instala as dependências definidas em `pyproject.toml`, nas versões travadas em `uv.lock`.
 
-```powershell
-uv python install 3.13
-uv sync --locked
+## 2. Criar o arquivo .env
+
+Copie o modelo `.env.example` para `.env`:
+
+```bash
+# Windows (PowerShell)
+Copy-Item .env.example .env
+
+# Linux e macOS
+cp .env.example .env
 ```
 
-## Configuração e token
+Abra o `.env` e preencha as variáveis:
 
-A aplicação roda sem arquivo `.env`. O token de exemplo está definido na constante `API_TOKEN` de `main.py` e tem o valor `123`. As rotas recebem esse valor no parâmetro de consulta `api_token`, como em `/teste?api_token=123`.
-
-## Executar localmente
-
-Na raiz do projeto, inicie o servidor de desenvolvimento. O comando usa o Python da própria `.venv` e recarrega a aplicação quando você salva `main.py`. A opção `--reload-exclude` recebe o caminho completo do ambiente virtual para evitar reinícios causados por alterações nas bibliotecas.
-
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload --reload-exclude (Resolve-Path .venv).Path
+```env
+GROQ_API_KEY=sua_chave_da_groq
+API_TOKEN=um_token_de_sua_escolha
 ```
 
-Aguarde a mensagem `Application startup complete`. O código da aula também imprime exemplos de logs `WARNING`, `ERROR` e `CRITICAL` durante a inicialização.
+| Variável | Para que serve |
+| --- | --- |
+| `GROQ_API_KEY` | Chave usada para chamar a Groq na rota de gerar história. |
+| `API_TOKEN` | Token que os clientes devem enviar para acessar a API. |
 
-## Verificar se a API está funcionando
+O `.env` já está no `.gitignore`. Nunca faça commit dele.
 
-Com o servidor em execução, abra outro PowerShell e faça uma requisição.
+## 3. Executar a aplicação
 
-```powershell
-Invoke-RestMethod 'http://127.0.0.1:8000/teste?api_token=123'
+```bash
+uv run fastapi dev
 ```
 
-A resposta esperada é HTTP 200, com o campo `mensagem` igual a `Hello World`. Um token incorreto retorna HTTP 401. Omitir o parâmetro obrigatório `api_token` retorna HTTP 422.
+A API sobe em modo de desenvolvimento, com recarga automática ao salvar o código, no endereço http://127.0.0.1:8000.
 
-Para experimentar uma operação pelo navegador, abra o [Swagger UI](http://127.0.0.1:8000/docs). Expanda `POST /soma/v3`, clique em **Try it out**, preencha `api_token` com `123` e use o corpo `{"numero1": 3, "numero2": 12}`. Ao clicar em **Execute**, a resposta esperada é `{"resultado": 15}`.
+## 4. Testar
 
-Para encerrar o servidor, pressione **Ctrl+C** no terminal em que ele está rodando.
+Acesse a documentação interativa (Swagger) em http://127.0.0.1:8000/docs.
+
+Todas as rotas exigem o parâmetro de consulta `api_token` com o mesmo valor definido em `API_TOKEN` no `.env`. Nos exemplos abaixo, troque `SEU_TOKEN` por esse valor.
+
+**Soma:**
+
+```bash
+curl -X POST "http://127.0.0.1:8000/soma/v2?numero1=3&numero2=4&api_token=SEU_TOKEN"
+```
+
+Resposta esperada:
+
+```json
+{"resultado": 7.0}
+```
+
+**Gerar história:**
+
+```bash
+curl -X POST "http://127.0.0.1:8000/gerar_historia/v1?api_token=SEU_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"tema": "um robô que aprende a cozinhar"}'
+```
+
+Resposta esperada:
+
+```json
+{"historia": "Era uma vez um robô..."}
+```
+
+A história é gerada pelo modelo `openai/gpt-oss-20b` na Groq, então o texto muda a cada chamada e a resposta pode levar alguns segundos.
